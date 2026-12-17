@@ -64,7 +64,7 @@ void salvarGrafico(std::string nome) {
 
 int main() {
     // 1) Tabela e minimo da curva ligante
-    std::ofstream csv("h2plus.csv");
+    std::ofstream csv("docs/dados/h2plus.csv");
     csv << "R_bohr,E_ligante_eV,E_antiligante_eV" << std::endl;
     double melhorR = 0, melhorE = 1e9;
     for (double R = 0.5; R <= 8.0; R = R + 0.01) {

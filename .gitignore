@@ -7,3 +7,4 @@
 tempCodeRunnerFile*
 *.json
 !docs/nuvens/*.json
+!docs/dados/*.csv

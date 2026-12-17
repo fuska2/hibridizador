@@ -163,7 +163,7 @@ int main() {
     std::cout << "  Carga parcial: He " << heh.carga1 << ", H " << 1 - heh.carga1 << std::endl << std::endl;
 
     // Curva de energia do H2 (comparar com 2 atomos de H em STO-3G: 2 x -0.4666 hartree)
-    std::ofstream csv("h2_hf.csv");
+    std::ofstream csv("docs/dados/h2_hf.csv");
     csv << "R_bohr,E_hartree" << std::endl;
     double melhorR = 0, melhorE = 1e9;
     for (double R = 0.6; R <= 8.0; R = R + 0.02) {

@@ -3,11 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>simulador teste</title>
+  <title>Nuvens 3D</title>
   <style>
     body { background: #000; color: #e8edff; font-family: sans-serif; margin: 0; overflow: hidden; }
-    #controles { position: fixed; top: 12px; left: 12px; }
-    select { font-size: 15px; padding: 5px 8px; }
+
+    /* o painel: uma caixa escura e meio transparente no canto */
+    #painel {
+      position: fixed; top: 12px; left: 12px; width: 220px;
+      background: rgba(15, 18, 30, 0.85); border: 1px solid #2a3150; border-radius: 10px;
+      padding: 14px; font-size: 14px;
+    }
+    #painel h1 { font-size: 16px; margin: 0 0 10px 0; }
+    .linha { margin-bottom: 12px; }
+    .linha label { display: flex; justify-content: space-between; margin-bottom: 4px; }
+    .valor { color: #4cc9ff; }
+    select, button { width: 100%; font-size: 14px; padding: 6px; border-radius: 6px;
+                     background: #1c2238; color: #e8edff; border: 1px solid #2a3150; cursor: pointer; }
+    button:hover, select:hover { border-color: #4cc9ff; }
+    input[type=range] { width: 100%; accent-color: #4cc9ff; }
+    #info { color: #8a93b8; font-size: 12px; }
   </style>
   <!-- importmap: diz ao navegador de onde baixar a biblioteca Three.js -->
   <script type="importmap">
@@ -18,18 +32,51 @@
   </script>
 </head>
 <body>
-  <div id="controles">
-    <select id="escolha">
-      <option>1s</option><option>2s</option><option>2pz</option><option>3dz2</option><option>3dxz</option>
-      <option>C2s</option><option>C2pz</option><option>sp</option><option>sp2</option><option selected>sp3</option>
-      <option>sp3todos</option><option>CH</option><option>CHanti</option><option>metano</option><option>agua</option>
-    </select>
-    <span id="info"></span>
+  <div id="painel">
+    <h1>Nuvens eletronicas</h1>
+
+    <div class="linha">
+      <select id="escolha">
+        <optgroup label="Hidrogenio">
+          <option>1s</option><option>2s</option><option>2pz</option><option>3dz2</option><option>3dxz</option>
+        </optgroup>
+        <optgroup label="Carbono">
+          <option>C2s</option><option>C2pz</option><option>sp</option><option>sp2</option>
+          <option selected>sp3</option><option>sp3todos</option>
+        </optgroup>
+        <optgroup label="Ligacoes e moleculas">
+          <option>CH</option><option>CHanti</option><option>metano</option><option>agua</option>
+        </optgroup>
+      </select>
+    </div>
+
+    <div class="linha">
+      <label>Tamanho <span class="valor" id="valorTamanho">0.12</span></label>
+      <input id="tamanho" type="range" min="0.03" max="0.4" step="0.01" value="0.12">
+    </div>
+
+    <div class="linha">
+      <label>Brilho <span class="valor" id="valorBrilho">0.80</span></label>
+      <input id="brilho" type="range" min="0.1" max="1" step="0.05" value="0.8">
+    </div>
+
+    <div class="linha">
+      <label>Velocidade do giro <span class="valor" id="valorGiro">1.0</span></label>
+      <input id="giro" type="range" min="0" max="5" step="0.1" value="1">
+    </div>
+
+    <div class="linha"><button id="pausar">Pausar</button></div>
+    <div class="linha"><button id="nucleos">Esconder nucleos</button></div>
+
+    <div id="info"></div>
   </div>
 
   <script type="module">
     import * as THREE from "three";
     import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+    // atalho para nao escrever document.getElementById toda hora
+    const el = id => document.getElementById(id);
 
     // ---------- 1) O palco: cena, camera e renderizador ----------
     const cena = new THREE.Scene();
@@ -45,6 +92,7 @@
     const controles = new OrbitControls(camera, renderizador.domElement);
     controles.autoRotate = true;
     controles.autoRotateSpeed = 1.0;
+    controles.enableDamping = true;               // o giro com o mouse "desliza" e para devagar
 
     // ---------- 2) Cores: a mesma escala de calor da etapa 16 ----------
     const ESCALA = [[40, 60, 255], [130, 50, 255], [230, 50, 120], [255, 120, 40], [255, 235, 150]];
@@ -78,7 +126,9 @@
     cena.add(grupoNucleos);
 
     async function carregar(nome) {
+      el("info").textContent = "carregando " + nome + "...";
       const resposta = await fetch("nuvens/" + nome + ".json");
+      if (!resposta.ok) { el("info").textContent = "nao achei nuvens/" + nome + ".json"; return; }
       const dados = await resposta.json();
       const n = dados.pontos.length;
 
@@ -103,12 +153,14 @@
       geometria.setAttribute("position", new THREE.BufferAttribute(posicoes, 3));
       geometria.setAttribute("color", new THREE.BufferAttribute(cores, 3));
       const material = new THREE.PointsMaterial({
-        size: 0.12, map: bolinha, vertexColors: true,
-        transparent: true, opacity: 0.8, depthWrite: false,
+        size: Number(el("tamanho").value),        // comeca com o valor do controle
+        opacity: Number(el("brilho").value),
+        map: bolinha, vertexColors: true,
+        transparent: true, depthWrite: false,
         blending: THREE.AdditiveBlending          // pontos sobrepostos somam luz: brilho
       });
 
-      if (nuvem) { cena.remove(nuvem); nuvem.geometry.dispose(); }   // tira a nuvem anterior
+      if (nuvem) { cena.remove(nuvem); nuvem.geometry.dispose(); nuvem.material.dispose(); }   // tira a nuvem anterior
       nuvem = new THREE.Points(geometria, material);
       cena.add(nuvem);
 
@@ -125,10 +177,41 @@
       for (const p of dados.pontos) raio += Math.hypot(p[0], p[1], p[2]);
       raio /= n;
       camera.position.setLength(raio * 6);
-      document.getElementById("info").textContent = n + " pontos";
+      el("info").textContent = dados.nome + " · " + n + " pontos · " + dados.nucleos.length + " nucleo(s)";
     }
 
-    // ---------- 4) O laco de animacao ----------
+    // ---------- 4) Os controles do painel ----------
+    el("escolha").onchange = () => carregar(el("escolha").value);
+
+    el("tamanho").oninput = () => {
+      const v = Number(el("tamanho").value);
+      if (nuvem) nuvem.material.size = v;
+      el("valorTamanho").textContent = v.toFixed(2);
+    };
+
+    el("brilho").oninput = () => {
+      const v = Number(el("brilho").value);
+      if (nuvem) nuvem.material.opacity = v;
+      el("valorBrilho").textContent = v.toFixed(2);
+    };
+
+    el("giro").oninput = () => {
+      const v = Number(el("giro").value);
+      controles.autoRotateSpeed = v;
+      el("valorGiro").textContent = v.toFixed(1);
+    };
+
+    el("pausar").onclick = () => {
+      controles.autoRotate = !controles.autoRotate;   // ! inverte: true vira false e vice-versa
+      el("pausar").textContent = controles.autoRotate ? "Pausar" : "Girar";
+    };
+
+    el("nucleos").onclick = () => {
+      grupoNucleos.visible = !grupoNucleos.visible;
+      el("nucleos").textContent = grupoNucleos.visible ? "Esconder nucleos" : "Mostrar nucleos";
+    };
+
+    // ---------- 5) O laco de animacao ----------
     function animar() {
       controles.update();
       renderizador.render(cena, camera);
@@ -141,9 +224,7 @@
       renderizador.setSize(window.innerWidth, window.innerHeight);
     };
 
-    const escolha = document.getElementById("escolha");
-    escolha.onchange = () => carregar(escolha.value);
-    carregar(escolha.value);
+    carregar(el("escolha").value);
     animar();
   </script>
 </body>
