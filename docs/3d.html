@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>simulador teste</title>
+  <style>
+    body { background: #000; color: #e8edff; font-family: sans-serif; margin: 0; overflow: hidden; }
+    #controles { position: fixed; top: 12px; left: 12px; }
+    select { font-size: 15px; padding: 5px 8px; }
+  </style>
+  <!-- importmap: diz ao navegador de onde baixar a biblioteca Three.js -->
+  <script type="importmap">
+    { "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <div id="controles">
+    <select id="escolha">
+      <option>1s</option><option>2s</option><option>2pz</option><option>3dz2</option><option>3dxz</option>
+      <option>C2s</option><option>C2pz</option><option>sp</option><option>sp2</option><option selected>sp3</option>
+      <option>sp3todos</option><option>CH</option><option>CHanti</option><option>metano</option><option>agua</option>
+    </select>
+    <span id="info"></span>
+  </div>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+    // ---------- 1) O palco: cena, camera e renderizador ----------
+    const cena = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 500);
+    camera.up.set(0, 0, 1);                       // no C++, o eixo z aponta para cima
+    camera.position.set(12, -12, 6);
+    const renderizador = new THREE.WebGLRenderer({ antialias: true });
+    renderizador.setSize(window.innerWidth, window.innerHeight);
+    renderizador.setPixelRatio(window.devicePixelRatio);
+    document.body.appendChild(renderizador.domElement);
+
+    // OrbitControls: arrastar gira, roda do mouse aproxima
+    const controles = new OrbitControls(camera, renderizador.domElement);
+    controles.autoRotate = true;
+    controles.autoRotateSpeed = 1.0;
+
+    // ---------- 2) Cores: a mesma escala de calor da etapa 16 ----------
+    const ESCALA = [[40, 60, 255], [130, 50, 255], [230, 50, 120], [255, 120, 40], [255, 235, 150]];
+    function corCalor(t) {
+      t = Math.min(1, Math.max(0, t));
+      const pos = t * 4, i = Math.min(3, Math.floor(pos)), f = pos - i;
+      const r = ESCALA[i][0] + (ESCALA[i + 1][0] - ESCALA[i][0]) * f;
+      const g = ESCALA[i][1] + (ESCALA[i + 1][1] - ESCALA[i][1]) * f;
+      const b = ESCALA[i][2] + (ESCALA[i + 1][2] - ESCALA[i][2]) * f;
+      return new THREE.Color(r / 255, g / 255, b / 255);
+    }
+
+    // Uma bolinha redonda e borrada, desenhada uma vez num canvas pequeno, usada em todos os pontos
+    function texturaBolinha() {
+      const c = document.createElement("canvas");
+      c.width = c.height = 64;
+      const g = c.getContext("2d");
+      const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grad.addColorStop(0, "rgba(255,255,255,1)");
+      grad.addColorStop(0.4, "rgba(255,255,255,0.6)");
+      grad.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(c);
+    }
+    const bolinha = texturaBolinha();
+
+    // ---------- 3) Transformar o JSON em objetos 3D ----------
+    let nuvem = null;           // o objeto com os pontos
+    const grupoNucleos = new THREE.Group();
+    cena.add(grupoNucleos);
+
+    async function carregar(nome) {
+      const resposta = await fetch("nuvens/" + nome + ".json");
+      const dados = await resposta.json();
+      const n = dados.pontos.length;
+
+      // posicoes e cores vao em listas "achatadas": x0,y0,z0, x1,y1,z1, ...
+      const posicoes = new Float32Array(n * 3);
+      const cores = new Float32Array(n * 3);
+
+      const logs = dados.pontos.map(p => Math.log(p[3]));
+      const ordenados = [...logs].sort((a, b) => a - b);
+      const menor = ordenados[Math.floor(0.05 * n)], maior = ordenados[Math.floor(0.99 * n)];
+
+      for (let i = 0; i < n; i++) {
+        posicoes[i * 3]     = dados.pontos[i][0];
+        posicoes[i * 3 + 1] = dados.pontos[i][1];
+        posicoes[i * 3 + 2] = dados.pontos[i][2];
+        let cor = corCalor((logs[i] - menor) / (maior - menor));
+        if (dados.cores && dados.cores[i] !== "") cor = new THREE.Color(dados.cores[i]);
+        cores[i * 3] = cor.r; cores[i * 3 + 1] = cor.g; cores[i * 3 + 2] = cor.b;
+      }
+
+      const geometria = new THREE.BufferGeometry();
+      geometria.setAttribute("position", new THREE.BufferAttribute(posicoes, 3));
+      geometria.setAttribute("color", new THREE.BufferAttribute(cores, 3));
+      const material = new THREE.PointsMaterial({
+        size: 0.12, map: bolinha, vertexColors: true,
+        transparent: true, opacity: 0.8, depthWrite: false,
+        blending: THREE.AdditiveBlending          // pontos sobrepostos somam luz: brilho
+      });
+
+      if (nuvem) { cena.remove(nuvem); nuvem.geometry.dispose(); }   // tira a nuvem anterior
+      nuvem = new THREE.Points(geometria, material);
+      cena.add(nuvem);
+
+      // nucleos: esferinhas brancas
+      grupoNucleos.clear();
+      for (const p of dados.nucleos) {
+        const esfera = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 16), new THREE.MeshBasicMaterial({ color: "white" }));
+        esfera.position.set(p[0], p[1], p[2]);
+        grupoNucleos.add(esfera);
+      }
+
+      // afasta a camera conforme o tamanho da nuvem
+      let raio = 0;
+      for (const p of dados.pontos) raio += Math.hypot(p[0], p[1], p[2]);
+      raio /= n;
+      camera.position.setLength(raio * 6);
+      document.getElementById("info").textContent = n + " pontos";
+    }
+
+    // ---------- 4) O laco de animacao ----------
+    function animar() {
+      controles.update();
+      renderizador.render(cena, camera);
+      requestAnimationFrame(animar);
+    }
+
+    window.onresize = () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderizador.setSize(window.innerWidth, window.innerHeight);
+    };
+
+    const escolha = document.getElementById("escolha");
+    escolha.onchange = () => carregar(escolha.value);
+    carregar(escolha.value);
+    animar();
+  </script>
+</body>
+</html>

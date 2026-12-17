@@ -6,6 +6,9 @@
 #include <string>
 #include <algorithm>
 #include <cstdlib>
+#include <iomanip>
+
+bool abrirNoNavegador = true; //variavel global
 
 const double PI = 3.14159265358979323846;
 
@@ -223,10 +226,57 @@ std::vector<Ponto> amostrar(std::string nome, int quero, double L, std::string c
     return nuvem;
 }
 
+void salvarJSON(std::string arquivo, std::string nome, std::vector<Ponto> pontos, std::vector<Vec3> nucleos) {
+    std::ofstream json(arquivo);
+    if (!json) {                                   // a pasta nao existe?
+        std::cout << "ERRO: nao consegui criar " << arquivo << ". A pasta docs/nuvens existe?" << std::endl;
+        return;
+    }
+    json << std::fixed << std::setprecision(3);
+
+    json << "{\"nome\": \"" << nome << "\",\n";
+    json << " \"nucleos\": [";
+    for (int i = 0; i < (int)nucleos.size(); i++) {
+        if (i > 0) json << ", ";
+        json << "[" << nucleos[i].x << ", " << nucleos[i].y << ", " << nucleos[i].z << "]";
+    }
+    json << "],\n";
+
+    json << " \"pontos\": [";
+    for (int i = 0; i < (int)pontos.size(); i++) {
+        if (i > 0) json << ",";
+        if (i % 4 == 0) json << "\n  ";            // quebra a linha de vez em quando
+        json << "[" << pontos[i].pos.x << "," << pontos[i].pos.y << "," << pontos[i].pos.z << ","
+             << std::scientific << pontos[i].densidade << std::fixed << "]";
+    }
+    json << "]";
+
+    bool temCor = false;                           // algum ponto tem cor propria?
+    for (int i = 0; i < (int)pontos.size(); i++) {
+        if (pontos[i].cor != "") temCor = true;
+    }
+    if (temCor) {
+        json << ",\n \"cores\": [";
+        for (int i = 0; i < (int)pontos.size(); i++) {
+            if (i > 0) json << ",";
+            if (i % 8 == 0) json << "\n  ";
+            json << "\"" << pontos[i].cor << "\"";
+        }
+        json << "]";
+    }
+    json << "\n}\n";
+    std::cout << "JSON salvo em " << arquivo << std::endl;
+}
+
 void salvarEAbrir(std::string arquivo, std::vector<Ponto> nuvem, double zoom, std::vector<Vec3> nucleos = {}) {
     salvarSVG(arquivo, nuvem, zoom, nucleos);
     std::cout << "Imagem salva em " << arquivo << std::endl;
-    std::system(("start " + arquivo).c_str());
+
+    // orbital_sp3.svg -> docs/nuvens/sp3.json
+    std::string nome = arquivo.substr(8, arquivo.size() - 8 - 4);
+    salvarJSON("docs/nuvens/" + nome + ".json", nome, nuvem, nucleos);
+
+    if (abrirNoNavegador) std::system(("start " + arquivo).c_str());
 }
 
 void gerarOrbital(std::string nome, std::mt19937& gerador) {
@@ -287,6 +337,19 @@ void gerarAgua(std::mt19937& gerador) {
     std::cout << "Cargas parciais: O = -" << 2 * q << ", cada H = +" << q << std::endl;
 }
 
+void exportarTudo(std::mt19937& gerador) {
+    abrirNoNavegador = false;
+    std::string lista[12] = {"1s", "2s", "2pz", "3dz2", "3dxz", "C2s", "C2pz", "sp", "sp2", "sp3", "CH", "CHanti"};
+    for (int i = 0; i < 12; i++) {
+        gerarOrbital(lista[i], gerador);
+    }
+    gerarSp3Todos(gerador);
+    gerarMetano(gerador);
+    gerarAgua(gerador);
+    abrirNoNavegador = true;
+    std::cout << "Pronto: 15 nuvens em docs/nuvens" << std::endl;
+}
+
 int main() {
     std::mt19937 gerador(7);
     std::string nome;
@@ -298,7 +361,9 @@ int main() {
         std::cout << "Agua:       OH OHpolar agua" << std::endl;
         std::cout << "Qual orbital voce quer ver? (digite sair para terminar): ";
         std::cin >> nome;
+        std::cout << "Site:       exportar (gera todas as nuvens para o navegador)" << std::endl;
 
+        if (nome == "exportar") { exportarTudo(gerador); continue; }
         if (nome == "sair") break;                       // sai do laco
         if (nome == "sp3todos") { gerarSp3Todos(gerador); continue; }
         if (nome == "metano")   { gerarMetano(gerador);   continue; }

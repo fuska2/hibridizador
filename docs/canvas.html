@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>sp3 teste</title>
+  <style>
+    body { background: #000; color: #e8edff; font-family: sans-serif; margin: 0; }
+    #controles { position: fixed; top: 12px; left: 12px; }
+    input, button { font-size: 15px; padding: 5px 8px; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+  <div id="controles">
+    <input id="nome" value="sp3"> <button id="carregar">Carregar</button>
+    <span id="info"></span>
+  </div>
+  <canvas id="tela"></canvas>
+
+  <script>
+    const tela = document.getElementById("tela");
+    const ctx = tela.getContext("2d");          // o "pincel" para desenhar no canvas
+
+    let pontos = [];       // [x, y, z, densidade]
+    let cores = [];        // uma cor por ponto
+    let nucleos = [];
+    let anguloZ = 0;       // giro em volta do eixo vertical
+    let anguloX = 0.3;     // inclinacao (arraste o mouse para mudar)
+    let zoom = 60;         // pixels por bohr
+
+    // ---------- cores: a mesma escala de calor do C++ ----------
+    const ESCALA = [[40, 60, 255], [130, 50, 255], [230, 50, 120], [255, 120, 40], [255, 235, 150]];
+    function corCalor(t) {
+      t = Math.min(1, Math.max(0, t));
+      const pos = t * 4;
+      const i = Math.min(3, Math.floor(pos));
+      const f = pos - i;
+      const r = ESCALA[i][0] + (ESCALA[i + 1][0] - ESCALA[i][0]) * f;
+      const g = ESCALA[i][1] + (ESCALA[i + 1][1] - ESCALA[i][1]) * f;
+      const b = ESCALA[i][2] + (ESCALA[i + 1][2] - ESCALA[i][2]) * f;
+      return "rgb(" + Math.round(r) + "," + Math.round(g) + "," + Math.round(b) + ")";
+    }
+
+    function calcularCores(dados) {
+      // log da densidade e percentis 5% e 99%, como no salvarSVG
+      const logs = dados.pontos.map(p => Math.log(p[3]));
+      const ordenados = [...logs].sort((a, b) => a - b);
+      const menor = ordenados[Math.floor(0.05 * ordenados.length)];
+      const maior = ordenados[Math.floor(0.99 * ordenados.length)];
+      return logs.map((L, i) => {
+        if (dados.cores && dados.cores[i] !== "") return dados.cores[i];   // cor propria do C++
+        return corCalor((L - menor) / (maior - menor));
+      });
+    }
+
+    async function carregar() {
+      const nome = document.getElementById("nome").value;
+      const resposta = await fetch("nuvens/" + nome + ".json");
+      if (!resposta.ok) { document.getElementById("info").textContent = "nao achei " + nome; return; }
+      const dados = await resposta.json();
+      pontos = dados.pontos;
+      nucleos = dados.nucleos;
+      cores = calcularCores(dados);
+
+      // zoom automatico: a nuvem ocupa uns 40% da tela
+      let raioMax = 0;
+      for (const p of pontos) raioMax = Math.max(raioMax, Math.hypot(p[0], p[1], p[2]));
+      zoom = 0.4 * Math.min(tela.width, tela.height) / (0.6 * raioMax);
+      document.getElementById("info").textContent = dados.nome + ": " + pontos.length + " pontos";
+    }
+
+    // ---------- a matematica do 3D ----------
+    // Gira em volta do eixo z, depois em volta do eixo x, e projeta:
+    // x vai para a horizontal da tela, z para a vertical, y vira profundidade.
+    function projetar(x, y, z) {
+      const c = Math.cos(anguloZ), s = Math.sin(anguloZ);
+      const x1 = x * c - y * s;
+      const y1 = x * s + y * c;
+      const cx = Math.cos(anguloX), sx = Math.sin(anguloX);
+      const y2 = y1 * cx - z * sx;
+      const z2 = y1 * sx + z * cx;
+      const perspectiva = 30 / (30 + y2);         // longe = menor
+      return [tela.width / 2 + x1 * zoom * perspectiva, tela.height / 2 - z2 * zoom * perspectiva, perspectiva];
+    }
+
+    function desenhar() {
+      ctx.fillStyle = "black";
+      ctx.fillRect(0, 0, tela.width, tela.height);
+      for (let i = 0; i < pontos.length; i++) {
+        const [px, py, k] = projetar(pontos[i][0], pontos[i][1], pontos[i][2]);
+        ctx.fillStyle = cores[i];
+        ctx.globalAlpha = 0.6;
+        ctx.fillRect(px, py, 2 * k, 2 * k);       // um quadradinho de 2 pixels
+      }
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "white";
+      for (const n of nucleos) {
+        const [px, py] = projetar(n[0], n[1], n[2]);
+        ctx.beginPath();
+        ctx.arc(px, py, 4, 0, 2 * Math.PI);
+        ctx.fill();
+      }
+      anguloZ += 0.005;                            // gira um pouquinho a cada quadro
+      requestAnimationFrame(desenhar);             // chama desenhar de novo no proximo quadro
+    }
+
+    // arrastar o mouse gira e inclina a nuvem
+    let arrastando = false, ultimoX = 0, ultimoY = 0;
+    tela.onmousedown = e => { arrastando = true; ultimoX = e.clientX; ultimoY = e.clientY; };
+    window.onmouseup = () => { arrastando = false; };
+    window.onmousemove = e => {
+      if (!arrastando) return;
+      anguloZ += (e.clientX - ultimoX) * 0.01;
+      anguloX += (e.clientY - ultimoY) * 0.01;
+      ultimoX = e.clientX; ultimoY = e.clientY;
+    };
+
+    function ajustarTela() { tela.width = window.innerWidth; tela.height = window.innerHeight; }
+    window.onresize = ajustarTela;
+    ajustarTela();
+
+    document.getElementById("carregar").onclick = carregar;
+    carregar();
+    desenhar();
+  </script>
+</body>
+</html>

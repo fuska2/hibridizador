@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Minha primeira pagina</title>
+  <style>
+    body { background: #0b0d14; color: #e8edff; font-family: sans-serif; padding: 24px; }
+    button { font-size: 16px; padding: 8px 16px; }
+  </style>
+</head>
+<body>
+  <h1>Energias do atomo de hidrogenio</h1>
+  <button id="botao">Calcular</button>
+  <ul id="lista"></ul>
+
+  <script>
+    const energiaBase = -13.6;   // eV
+
+    function energia(n) {
+      return energiaBase / (n * n);
+    }
+
+    function mostrarEnergias() {
+      const lista = document.getElementById("lista");
+      lista.innerHTML = "";                       // apaga o que tinha antes
+      for (let n = 1; n <= 5; n++) {
+        const item = document.createElement("li");
+        item.textContent = "n = " + n + "   E = " + energia(n).toFixed(3) + " eV";
+        lista.appendChild(item);
+        console.log("calculei n =", n);           // aparece no console (F12)
+      }
+    }
+
+    document.getElementById("botao").onclick = mostrarEnergias;
+  </script>
+</body>
+</html>

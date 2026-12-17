@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Leitor de nuvens</title>
+  <style>
+    body { background: #0b0d14; color: #e8edff; font-family: sans-serif; padding: 24px; }
+    input, button { font-size: 16px; padding: 6px 10px; }
+  </style>
+</head>
+<body>
+  <h1>Leitor de nuvens</h1>
+  <p>Nome da nuvem (por exemplo 1s, sp3, metano):</p>
+  <input id="nome" value="1s">
+  <button id="carregar">Carregar</button>
+  <pre id="resultado"></pre>
+
+  <script>
+    async function carregar() {
+      const nome = document.getElementById("nome").value;
+      const saida = document.getElementById("resultado");
+      try {
+        const resposta = await fetch("nuvens/" + nome + ".json");
+        if (!resposta.ok) throw new Error("arquivo nao encontrado");
+        const dados = await resposta.json();      // transforma o texto em objeto
+
+        // a mesma conferencia da etapa 6: raio medio
+        let soma = 0;
+        for (const p of dados.pontos) {
+          soma += Math.sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
+        }
+        const raioMedio = soma / dados.pontos.length;
+
+        saida.textContent =
+          "Nuvem: " + dados.nome + "\n" +
+          "Pontos: " + dados.pontos.length + "\n" +
+          "Nucleos: " + dados.nucleos.length + "\n" +
+          "Raio medio: " + raioMedio.toFixed(3) + " bohr";
+      } catch (erro) {
+        saida.textContent = "Erro: " + erro.message + " (rodou o 'exportar' no C++? abriu com o Live Server?)";
+      }
+    }
+
+    document.getElementById("carregar").onclick = carregar;
+  </script>
+</body>
+</html>
