@@ -105,7 +105,7 @@ double ligacaoOH(Vec3 p, int i, bool polar) {
     if (polar) pesosLigacao("O", cO, cH, carga);
     return cO * hibridoO(p, i) + cH * psi1sEm(p, posicaoHagua(i));
 }
-
+// prepare-se para 50 linhas de if
 // Um orbital do hidrogenio pelo nome (sem normalizacao)
 double psiOrb(Vec3 p, std::string nome) {
     double r = tamanho(p);

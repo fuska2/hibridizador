@@ -4,7 +4,7 @@
 
 *.svg
 *.csv
+!docs/dados/*.csv
 tempCodeRunnerFile*
 *.json
 !docs/nuvens/*.json
-!docs/dados/*.csv

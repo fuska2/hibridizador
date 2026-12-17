@@ -3,25 +3,109 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Nuvens 3D</title>
+  <title>Nuvens 3D · Simulador de Hibridizacao</title>
+  <!-- fontes do Google: Space Grotesk (textos) e JetBrains Mono (numeros e rotulos) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
   <style>
-    body { background: #000; color: #e8edff; font-family: sans-serif; margin: 0; overflow: hidden; }
-
-    /* o painel: uma caixa escura e meio transparente no canto */
-    #painel {
-      position: fixed; top: 12px; left: 12px; width: 220px;
-      background: rgba(15, 18, 30, 0.85); border: 1px solid #2a3150; border-radius: 10px;
-      padding: 14px; font-size: 14px;
+    /* variaveis de cor: mude aqui e muda a pagina inteira */
+    :root {
+      --fundo: #03050b;
+      --brilho-fundo: #0b1532;
+      --painel: rgba(9, 13, 26, 0.80);
+      --painel-2: rgba(255, 255, 255, 0.035);
+      --linha: rgba(130, 160, 255, 0.15);
+      --texto: #e8edff;
+      --apagado: #8590b4;
+      --azul: #4cc9ff;
+      --texto-fonte: 'Space Grotesk', system-ui, sans-serif;
+      --mono: 'JetBrains Mono', ui-monospace, monospace;
     }
-    #painel h1 { font-size: 16px; margin: 0 0 10px 0; }
-    .linha { margin-bottom: 12px; }
-    .linha label { display: flex; justify-content: space-between; margin-bottom: 4px; }
-    .valor { color: #4cc9ff; }
-    select, button { width: 100%; font-size: 14px; padding: 6px; border-radius: 6px;
-                     background: #1c2238; color: #e8edff; border: 1px solid #2a3150; cursor: pointer; }
-    button:hover, select:hover { border-color: #4cc9ff; }
-    input[type=range] { width: 100%; accent-color: #4cc9ff; }
-    #info { color: #8a93b8; font-size: 12px; }
+    html, body { height: 100%; }
+    body {
+      margin: 0; overflow: hidden; color: var(--texto); font-family: var(--texto-fonte);
+      /* fundo: um brilho azul escuro no meio, sumindo para quase preto nas bordas */
+      background: radial-gradient(ellipse 80% 70% at 60% 45%, var(--brilho-fundo) 0%, var(--fundo) 62%);
+      background-color: var(--fundo);
+    }
+    canvas { display: block; cursor: grab; }
+    canvas:active { cursor: grabbing; }
+    button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+
+    /* ---------- painel da esquerda: "vidro" escuro ---------- */
+    #painel {
+      position: fixed; top: 16px; left: 16px; width: 320px; max-height: calc(100% - 32px); overflow: auto;
+      background: var(--painel); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--linha); border-radius: 14px; padding: 18px;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+    .marca { display: flex; align-items: center; gap: 12px; }
+    .bolinha { /* o "atomo" brilhante do logo */
+      width: 30px; height: 30px; border-radius: 50%; flex: none;
+      background: radial-gradient(circle, #fff 0 8%, rgba(76,201,255,.9) 18%, rgba(76,201,255,.15) 55%, transparent 70%);
+      box-shadow: 0 0 18px rgba(76, 201, 255, 0.5);
+    }
+    .marca h1 { margin: 0; font-size: 18px; font-weight: 600; }
+    .marca p { margin: 2px 0 0; font: 400 11px var(--mono); color: var(--apagado); letter-spacing: .04em; }
+
+    .rotulo { margin: 0 0 8px; font: 500 10.5px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--apagado); }
+    .grade { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .nuvem-btn {
+      padding: 9px 2px; border: 1px solid var(--linha); border-radius: 9px; font-size: 14px; font-weight: 500;
+      transition: border-color .2s, background .2s;
+    }
+    .nuvem-btn:hover { border-color: rgba(76, 201, 255, 0.45); }
+    .nuvem-btn.ativo { background: rgba(76,201,255,.12); border-color: var(--azul); box-shadow: 0 0 14px rgba(76,201,255,.25) inset; }
+
+    .cartao { border: 1px solid var(--linha); border-radius: 11px; padding: 12px; background: var(--painel-2); }
+    .dados { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; font-size: 12.5px; margin: 0 0 10px; }
+    .dados dt { color: var(--apagado); }
+    .dados dd { margin: 0; font-family: var(--mono); font-size: 12px; text-align: right; }
+    .descricao { margin: 0; font-size: 13.5px; line-height: 1.5; color: #cfd7f5; }
+
+    /* ---------- controles do canto direito ---------- */
+    #hud { position: fixed; top: 16px; right: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+    .caixa {
+      display: flex; align-items: center; gap: 6px; padding: 5px;
+      background: var(--painel); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--linha); border-radius: 10px;
+    }
+    .caixa button { padding: 6px 10px; border-radius: 7px; font-size: 12px; color: var(--apagado); }
+    .caixa button.ligado { color: var(--texto); background: rgba(255, 255, 255, 0.07); }
+    .caixa label { font: 400 11px var(--mono); color: var(--apagado); padding-left: 6px; }
+    .caixa input { width: 90px; accent-color: var(--azul); }
+
+    /* legenda: a barra com as mesmas cores da escala de calor */
+    .legenda { font: 400 11px var(--mono); color: var(--apagado); padding: 8px 12px; gap: 8px; }
+    .legenda b { width: 110px; height: 8px; border-radius: 4px;
+      background: linear-gradient(90deg, rgb(40,60,255), rgb(130,50,255), rgb(230,50,120), rgb(255,120,40), rgb(255,235,150)); }
+
+    /* ---------- abas ---------- */
+    .abas { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--painel-2);
+            border: 1px solid var(--linha); border-radius: 10px; padding: 3px; }
+    .abas button { padding: 7px 4px; border-radius: 7px; font-size: 13px; color: var(--apagado); transition: background .2s, color .2s; }
+    .abas button.ativo { background: rgba(76, 201, 255, 0.14); color: var(--texto); }
+    .secao { display: flex; flex-direction: column; gap: 14px; }
+    .secao[hidden] { display: none; }
+
+    /* ---------- aba Energia ---------- */
+    .chips { display: flex; gap: 6px; }
+    .chip { flex: 1; padding: 8px 6px; border: 1px solid var(--linha); border-radius: 8px; font: 500 12.5px var(--mono); transition: all .2s; }
+    .chip.ativo { border-color: var(--azul); background: rgba(76, 201, 255, 0.13); }
+    .grafico { width: 100%; height: auto; display: block; }
+    .grafico text { font: 400 9.5px var(--mono); fill: var(--apagado); }
+    input[type=range].largo { width: 100%; accent-color: var(--azul); }
+    .escala { display: flex; justify-content: space-between; font: 400 11px var(--mono); color: var(--apagado); margin-top: 4px; }
+    .descricao em { font-style: normal; color: #ff7a3d; }
+
+    #dica { position: fixed; bottom: 16px; right: 16px; font: 400 11px var(--mono); color: var(--apagado); opacity: .7; }
+
+    /* celular: o painel vira uma "gaveta" embaixo */
+    @media (max-width: 720px) {
+      #painel { top: auto; bottom: 0; left: 0; right: 0; width: auto; max-height: 45%; border-radius: 16px 16px 0 0; }
+      .marca, #dica { display: none; }
+      .caixa input { width: 64px; }
+    }
   </style>
   <!-- importmap: diz ao navegador de onde baixar a biblioteca Three.js -->
   <script type="importmap">
@@ -32,63 +116,106 @@
   </script>
 </head>
 <body>
-  <div id="painel">
-    <h1>Nuvens eletronicas</h1>
+  <aside id="painel">
+    <header class="marca">
+      <div class="bolinha"></div>
+      <div><h1>Nuvens eletrônicas</h1><p>ψ · |ψ|² · Monte Carlo em C++</p></div>
+    </header>
 
-    <div class="linha">
-      <select id="escolha">
-        <optgroup label="Hidrogenio">
-          <option>1s</option><option>2s</option><option>2pz</option><option>3dz2</option><option>3dxz</option>
-        </optgroup>
-        <optgroup label="Carbono">
-          <option>C2s</option><option>C2pz</option><option>sp</option><option>sp2</option>
-          <option selected>sp3</option><option>sp3todos</option>
-        </optgroup>
-        <optgroup label="Ligacoes e moleculas">
-          <option>CH</option><option>CHanti</option><option>metano</option><option>agua</option>
-        </optgroup>
-      </select>
+    <nav class="abas">
+      <button id="abaNuvens" class="ativo">Nuvens</button>
+      <button id="abaEnergia">Energia</button>
+    </nav>
+
+    <!-- ===== aba 1: nuvens ===== -->
+    <section id="secaoNuvens" class="secao">
+      <!-- os botoes das nuvens sao criados pelo JavaScript, a partir da lista GRUPOS -->
+      <div id="grupos" style="display:flex; flex-direction:column; gap:14px"></div>
+      <div class="cartao">
+        <dl class="dados" id="dados"></dl>
+        <p class="descricao" id="descricao"></p>
+      </div>
+    </section>
+
+    <!-- ===== aba 2: energia (curvas calculadas nas etapas 11 e 12) ===== -->
+    <section id="secaoEnergia" class="secao" hidden>
+      <div>
+        <p class="rotulo">Sistema</p>
+        <div class="chips">
+          <button class="chip ativo" id="chipH2p">H₂⁺ · LCAO</button>
+          <button class="chip" id="chipH2">H₂ · Hartree-Fock</button>
+        </div>
+      </div>
+      <div class="cartao" style="padding:10px"><div id="grafico"></div></div>
+      <div>
+        <p class="rotulo">Distância entre os núcleos R</p>
+        <input class="largo" id="distancia" type="range" min="0.6" max="8" step="0.02" value="2">
+        <div class="escala"><span>0,6 bohr</span><span id="valorR">2,00 bohr</span><span>8 bohr</span></div>
+      </div>
+      <div class="cartao">
+        <dl class="dados" id="dadosEnergia"></dl>
+        <p class="descricao" id="textoEnergia"></p>
+      </div>
+    </section>
+  </aside>
+
+  <div id="hud">
+    <div class="caixa">
+      <button id="girar" class="ligado">Girar</button>
+      <button id="nucleos" class="ligado">Núcleos</button>
     </div>
-
-    <div class="linha">
-      <label>Tamanho <span class="valor" id="valorTamanho">0.12</span></label>
-      <input id="tamanho" type="range" min="0.03" max="0.4" step="0.01" value="0.12">
+    <div class="caixa">
+      <label for="tamanho">ponto</label><input id="tamanho" type="range" min="0.03" max="0.4" step="0.01" value="0.12">
+      <label for="brilho">brilho</label><input id="brilho" type="range" min="0.1" max="1" step="0.05" value="0.8">
     </div>
-
-    <div class="linha">
-      <label>Brilho <span class="valor" id="valorBrilho">0.80</span></label>
-      <input id="brilho" type="range" min="0.1" max="1" step="0.05" value="0.8">
+    <div class="caixa">
+      <label for="giro">velocidade</label><input id="giro" type="range" min="0.2" max="5" step="0.1" value="1">
     </div>
-
-    <div class="linha">
-      <label>Velocidade do giro <span class="valor" id="valorGiro">1.0</span></label>
-      <input id="giro" type="range" min="0" max="5" step="0.1" value="1">
-    </div>
-
-    <div class="linha"><button id="pausar">Pausar</button></div>
-    <div class="linha"><button id="nucleos">Esconder nucleos</button></div>
-
-    <div id="info"></div>
+    <div class="caixa legenda"><span>baixa</span><b></b><span>alta |ψ|²</span></div>
   </div>
+
+  <div id="dica">arraste para girar · roda para aproximar</div>
 
   <script type="module">
     import * as THREE from "three";
     import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
-    // atalho para nao escrever document.getElementById toda hora
-    const el = id => document.getElementById(id);
+    const el = id => document.getElementById(id);   // atalho
+
+    // ---------- 0) As nuvens: [nome do arquivo, texto do botao, descricao] ----------
+    const GRUPOS = [
+      ["Hidrogênio", [
+        ["1s", "1s", "O orbital mais simples: uma esfera, mais densa no núcleo."],
+        ["2s", "2s", "Esférico, mas com um nó radial: uma casca vazia separa a parte de dentro da de fora."],
+        ["2pz", "2pz", "Dois lóbulos ao longo do eixo z, com um plano nodal no meio."],
+        ["3dz2", "3dz²", "Dois lóbulos no eixo z e um anel em volta da cintura."],
+        ["3dxz", "3dxz", "Quatro lóbulos entre os eixos x e z."]]],
+      ["Carbono", [
+        ["C2s", "2s", "O 2s do carbono, com a carga efetiva de Slater (Z = 3,25): bem mais compacto que o do H."],
+        ["C2pz", "2pz", "O 2pz do carbono, antes de hibridizar."],
+        ["sp", "sp", "50% s: o lóbulo da frente cresce, o de trás encolhe."],
+        ["sp2", "sp²", "33% s: entre o sp e o sp³."],
+        ["sp3", "sp³", "25% s. Os quatro apontam para os vértices de um tetraedro."],
+        ["sp3todos", "4 × sp³", "Os quatro híbridos sp³ juntos, um de cada cor."]]],
+      ["Ligações", [
+        ["CH", "C–H", "O sp³ somado ao 1s do H: a nuvem se concentra entre os núcleos."],
+        ["CHanti", "C–H*", "Antiligante: as funções se subtraem e aparece um plano nodal entre os núcleos."],
+        ["metano", "CH₄", "Quatro ligações C–H a 109,5°."],
+        ["agua", "H₂O", "Duas ligações O–H e dois pares isolados (amarelo)."]]]
+    ];
 
     // ---------- 1) O palco: cena, camera e renderizador ----------
     const cena = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 500);
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 500);
     camera.up.set(0, 0, 1);                       // no C++, o eixo z aponta para cima
     camera.position.set(12, -12, 6);
-    const renderizador = new THREE.WebGLRenderer({ antialias: true });
+    // alpha: true deixa o fundo do canvas transparente, para aparecer o degrade do CSS
+    const renderizador = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderizador.setClearColor(0x000000, 0);
     renderizador.setSize(window.innerWidth, window.innerHeight);
-    renderizador.setPixelRatio(window.devicePixelRatio);
-    document.body.appendChild(renderizador.domElement);
+    renderizador.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    document.body.prepend(renderizador.domElement);  // prepend: o canvas fica atras dos paineis
 
-    // OrbitControls: arrastar gira, roda do mouse aproxima
     const controles = new OrbitControls(camera, renderizador.domElement);
     controles.autoRotate = true;
     controles.autoRotateSpeed = 1.0;
@@ -105,7 +232,7 @@
       return new THREE.Color(r / 255, g / 255, b / 255);
     }
 
-    // Uma bolinha redonda e borrada, desenhada uma vez num canvas pequeno, usada em todos os pontos
+    // textura redonda e borrada, usada em todos os pontos (e, maior, nos nucleos)
     function texturaBolinha() {
       const c = document.createElement("canvas");
       c.width = c.height = 64;
@@ -121,97 +248,227 @@
     const bolinha = texturaBolinha();
 
     // ---------- 3) Transformar o JSON em objetos 3D ----------
-    let nuvem = null;           // o objeto com os pontos
+    let nuvem = null;
     const grupoNucleos = new THREE.Group();
     cena.add(grupoNucleos);
+    // nucleo = um "brilho" branco (sprite), em vez de uma esfera solida
+    const materialNucleo = new THREE.SpriteMaterial({ map: bolinha, color: 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false });
 
-    async function carregar(nome) {
-      el("info").textContent = "carregando " + nome + "...";
+    async function carregar(nome, descricao) {
+      el("descricao").textContent = "carregando...";
       const resposta = await fetch("nuvens/" + nome + ".json");
-      if (!resposta.ok) { el("info").textContent = "nao achei nuvens/" + nome + ".json"; return; }
+      if (!resposta.ok) { el("descricao").textContent = "Não achei nuvens/" + nome + ".json. Rodou o exportar no C++?"; return; }
       const dados = await resposta.json();
       const n = dados.pontos.length;
 
-      // posicoes e cores vao em listas "achatadas": x0,y0,z0, x1,y1,z1, ...
       const posicoes = new Float32Array(n * 3);
       const cores = new Float32Array(n * 3);
-
       const logs = dados.pontos.map(p => Math.log(p[3]));
       const ordenados = [...logs].sort((a, b) => a - b);
       const menor = ordenados[Math.floor(0.05 * n)], maior = ordenados[Math.floor(0.99 * n)];
 
+      let somaRaio = 0;
       for (let i = 0; i < n; i++) {
-        posicoes[i * 3]     = dados.pontos[i][0];
-        posicoes[i * 3 + 1] = dados.pontos[i][1];
-        posicoes[i * 3 + 2] = dados.pontos[i][2];
+        const [x, y, z] = dados.pontos[i];
+        posicoes[i * 3] = x; posicoes[i * 3 + 1] = y; posicoes[i * 3 + 2] = z;
+        somaRaio += Math.hypot(x, y, z);
         let cor = corCalor((logs[i] - menor) / (maior - menor));
         if (dados.cores && dados.cores[i] !== "") cor = new THREE.Color(dados.cores[i]);
         cores[i * 3] = cor.r; cores[i * 3 + 1] = cor.g; cores[i * 3 + 2] = cor.b;
       }
+      const raioMedio = somaRaio / n;
 
       const geometria = new THREE.BufferGeometry();
       geometria.setAttribute("position", new THREE.BufferAttribute(posicoes, 3));
       geometria.setAttribute("color", new THREE.BufferAttribute(cores, 3));
       const material = new THREE.PointsMaterial({
-        size: Number(el("tamanho").value),        // comeca com o valor do controle
-        opacity: Number(el("brilho").value),
-        map: bolinha, vertexColors: true,
-        transparent: true, depthWrite: false,
+        size: Number(el("tamanho").value), opacity: Number(el("brilho").value),
+        map: bolinha, vertexColors: true, transparent: true, depthWrite: false,
         blending: THREE.AdditiveBlending          // pontos sobrepostos somam luz: brilho
       });
 
-      if (nuvem) { cena.remove(nuvem); nuvem.geometry.dispose(); nuvem.material.dispose(); }   // tira a nuvem anterior
+      if (nuvem) { cena.remove(nuvem); nuvem.geometry.dispose(); nuvem.material.dispose(); }
       nuvem = new THREE.Points(geometria, material);
       cena.add(nuvem);
 
-      // nucleos: esferinhas brancas
       grupoNucleos.clear();
       for (const p of dados.nucleos) {
-        const esfera = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 16), new THREE.MeshBasicMaterial({ color: "white" }));
-        esfera.position.set(p[0], p[1], p[2]);
-        grupoNucleos.add(esfera);
+        const brilho = new THREE.Sprite(materialNucleo);
+        brilho.position.set(p[0], p[1], p[2]);
+        brilho.scale.set(0.9, 0.9, 1);
+        grupoNucleos.add(brilho);
       }
 
-      // afasta a camera conforme o tamanho da nuvem
-      let raio = 0;
-      for (const p of dados.pontos) raio += Math.hypot(p[0], p[1], p[2]);
-      raio /= n;
-      camera.position.setLength(raio * 6);
-      el("info").textContent = dados.nome + " · " + n + " pontos · " + dados.nucleos.length + " nucleo(s)";
+      camera.position.setLength(raioMedio * 6);
+
+      // cartao de informacoes
+      const linhas = [["Nuvem", nome], ["Pontos", n.toLocaleString("pt-BR")],
+                      ["Núcleos", dados.nucleos.length], ["Raio médio", raioMedio.toFixed(2).replace(".", ",") + " bohr"]];
+      el("dados").innerHTML = linhas.map(([k, v]) => "<dt>" + k + "</dt><dd>" + v + "</dd>").join("");
+      el("descricao").textContent = descricao;
     }
 
-    // ---------- 4) Os controles do painel ----------
-    el("escolha").onchange = () => carregar(el("escolha").value);
+    // ---------- 4) Os botoes das nuvens ----------
+    for (const [titulo, itens] of GRUPOS) {
+      const bloco = document.createElement("div");
+      bloco.innerHTML = '<p class="rotulo">' + titulo + '</p>';
+      const grade = document.createElement("div");
+      grade.className = "grade";
+      for (const [arquivo, texto, descricao] of itens) {
+        const b = document.createElement("button");
+        b.className = "nuvem-btn";
+        b.textContent = texto;
+        b.onclick = () => {
+          document.querySelectorAll(".nuvem-btn").forEach(x => x.classList.remove("ativo"));
+          b.classList.add("ativo");
+          carregar(arquivo, descricao);
+        };
+        if (arquivo === "sp3") b.classList.add("ativo");
+        grade.appendChild(b);
+      }
+      bloco.appendChild(grade);
+      el("grupos").appendChild(bloco);
+    }
 
-    el("tamanho").oninput = () => {
-      const v = Number(el("tamanho").value);
-      if (nuvem) nuvem.material.size = v;
-      el("valorTamanho").textContent = v.toFixed(2);
+    // ---------- 5) Os controles do canto direito ----------
+    el("tamanho").oninput = () => { if (nuvem) nuvem.material.size = Number(el("tamanho").value); };
+    el("brilho").oninput  = () => { if (nuvem) nuvem.material.opacity = Number(el("brilho").value); };
+    el("giro").oninput    = () => { controles.autoRotateSpeed = Number(el("giro").value); };
+
+    el("girar").onclick = () => {
+      controles.autoRotate = !controles.autoRotate;
+      el("girar").classList.toggle("ligado", controles.autoRotate);   // aceso quando esta girando
     };
-
-    el("brilho").oninput = () => {
-      const v = Number(el("brilho").value);
-      if (nuvem) nuvem.material.opacity = v;
-      el("valorBrilho").textContent = v.toFixed(2);
-    };
-
-    el("giro").oninput = () => {
-      const v = Number(el("giro").value);
-      controles.autoRotateSpeed = v;
-      el("valorGiro").textContent = v.toFixed(1);
-    };
-
-    el("pausar").onclick = () => {
-      controles.autoRotate = !controles.autoRotate;   // ! inverte: true vira false e vice-versa
-      el("pausar").textContent = controles.autoRotate ? "Pausar" : "Girar";
-    };
-
     el("nucleos").onclick = () => {
       grupoNucleos.visible = !grupoNucleos.visible;
-      el("nucleos").textContent = grupoNucleos.visible ? "Esconder nucleos" : "Mostrar nucleos";
+      el("nucleos").classList.toggle("ligado", grupoNucleos.visible);
     };
 
-    // ---------- 5) O laco de animacao ----------
+    // ---------- 6) Aba Energia: le os CSV das etapas 11 e 12 e desenha o grafico ----------
+    const HARTREE_EV = 27.2114;
+    const SISTEMAS = {
+      h2p: {
+        arquivo: "dados/h2plus.csv",
+        // colunas do CSV: R, E ligante (eV), E antiligante (eV). Referencia: H + H+ separados = -13,6 eV
+        converter: col => col.slice(1).map(E => E + 13.6057),
+        nomes: ["ligante (σ)", "antiligante (σ*)"],
+        cores: ["#4cc9ff", "#ff7a3d"],
+        separados: "H + H⁺ separados",
+        real: "2,00 bohr · 2,79 eV (exato)",
+        texto: "Um elétron e dois prótons (etapa 11). A curva azul, o orbital ligante φA + φB, tem um mínimo: a molécula existe. " +
+               "A laranja, o antiligante φA − φB, só sobe. Com 1s de Z = 1 fixo, a LCAO acerta a forma da curva mas erra os números: " +
+               "o orbital deveria encolher quando os núcleos se aproximam."
+      },
+      h2: {
+        arquivo: "dados/h2_hf.csv",
+        // colunas: R, E total (hartree). Referencia: 2 atomos de H na base STO-3G = -0,9332 hartree
+        converter: col => [(col[1] + 0.9332) * HARTREE_EV],
+        nomes: ["Hartree-Fock (STO-3G)"],
+        cores: ["#4cc9ff"],
+        separados: "2 H separados",
+        real: "1,40 bohr · 4,75 eV (experimental)",
+        texto: "Dois elétrons, resolvido com Hartree-Fock na base STO-3G (etapa 12, seguindo Szabo & Ostlund). " +
+               "Cada elétron sente os núcleos e a nuvem média do outro, e o ciclo se repete até parar de mudar. " +
+               "<em>Repare que, separando os átomos, a curva não volta para a linha tracejada:</em> é o problema da dissociação do " +
+               "Hartree-Fock restrito, que obriga os dois elétrons a dividirem o mesmo orbital mesmo longe um do outro."
+      }
+    };
+    let sistema = "h2p";
+    const curvas = {};          // guarda os CSV ja lidos: curvas.h2p = [[R, dE1, dE2], ...]
+
+    async function lerCSV(nome) {
+      if (curvas[nome]) return curvas[nome];
+      const resposta = await fetch(SISTEMAS[nome].arquivo);
+      if (!resposta.ok) return null;
+      const texto = await resposta.text();
+      const linhas = texto.trim().split("\n").slice(1);          // slice(1) pula o cabecalho
+      curvas[nome] = linhas.map(l => {
+        const col = l.split(",").map(Number);
+        return [col[0], ...SISTEMAS[nome].converter(col)];
+      });
+      return curvas[nome];
+    }
+
+    // acha o ponto da tabela com R mais perto do pedido
+    function pontoMaisPerto(tabela, R) {
+      let melhor = tabela[0];
+      for (const p of tabela) if (Math.abs(p[0] - R) < Math.abs(melhor[0] - R)) melhor = p;
+      return melhor;
+    }
+
+    const virgula = (x, casas) => x.toFixed(casas).replace(".", ",");
+
+    async function mostrarEnergia() {
+      const S = SISTEMAS[sistema];
+      const tabela = await lerCSV(sistema);
+      if (!tabela) {
+        el("grafico").innerHTML = "";
+        el("dadosEnergia").innerHTML = "";
+        el("textoEnergia").textContent = "Não achei " + S.arquivo + ". Rode o programa da etapa " +
+          (sistema === "h2p" ? "11" : "12") + " com o CSV salvo em docs/dados/.";
+        return;
+      }
+      const R = Number(el("distancia").value);
+      el("valorR").textContent = virgula(R, 2) + " bohr";
+
+      // minimo da primeira curva (a ligante): R de equilibrio e energia de ligacao
+      let minimo = tabela[0];
+      for (const p of tabela) if (p[1] < minimo[1]) minimo = p;
+
+      // ----- o grafico, em SVG -----
+      const W = 300, H = 180, esq = 34, baixo = 22, topo = 8, dir = 8;
+      const Rmin = 0.5, Rmax = 8, Emax = 10;
+      const Emin = Math.floor(minimo[1]) - 1;
+      const X = r => esq + (r - Rmin) / (Rmax - Rmin) * (W - esq - dir);
+      const Y = e => topo + (Emax - e) / (Emax - Emin) * (H - topo - baixo);
+
+      let svg = "";
+      for (let e = Math.ceil(Emin / 2) * 2; e <= Emax; e += 2)        // linhas de grade a cada 2 eV
+        svg += `<line x1="${esq}" x2="${W - dir}" y1="${Y(e)}" y2="${Y(e)}" stroke="rgba(140,160,220,.12)"/>` +
+               `<text x="${esq - 4}" y="${Y(e) + 3}" text-anchor="end">${e}</text>`;
+      for (let r = 1; r <= 8; r++) svg += `<text x="${X(r)}" y="${H - 6}" text-anchor="middle">${r}</text>`;
+      svg += `<line x1="${esq}" x2="${W - dir}" y1="${Y(0)}" y2="${Y(0)}" stroke="#8590b4" stroke-dasharray="3 3"/>`;
+      svg += `<text x="${W - dir}" y="${Y(0) - 4}" text-anchor="end">${S.separados}</text>`;
+      S.nomes.forEach((nome, k) => {
+        const pontos = tabela.filter(p => p[k + 1] <= Emax).map(p => X(p[0]).toFixed(1) + "," + Y(p[k + 1]).toFixed(1));
+        svg += `<polyline fill="none" stroke="${S.cores[k]}" stroke-width="2" points="${pontos.join(" ")}"/>`;
+        svg += `<text x="${esq + 6}" y="${topo + 12 + 12 * k}" style="fill:${S.cores[k]}">${nome}</text>`;
+      });
+      const atual = pontoMaisPerto(tabela, R);
+      svg += `<line x1="${X(R)}" x2="${X(R)}" y1="${topo}" y2="${H - baixo}" stroke="rgba(255,255,255,.25)"/>`;
+      if (atual[1] <= Emax) svg += `<circle cx="${X(atual[0])}" cy="${Y(atual[1])}" r="4.5" fill="#fff4c8" stroke="#000"/>`;
+      svg += `<text x="${W - dir}" y="${H - baixo - 4}" text-anchor="end">R (bohr)</text>`;
+      svg += `<text x="${W - dir}" y="${topo + 10}" text-anchor="end">ΔE (eV)</text>`;
+      el("grafico").innerHTML = `<svg class="grafico" viewBox="0 0 ${W} ${H}">${svg}</svg>`;
+
+      // ----- os numeros -----
+      const linhas = [
+        ["ΔE neste R", virgula(atual[1], 2) + " eV"],
+        ["Mínimo (Rₑ)", virgula(minimo[0], 2) + " bohr = " + virgula(minimo[0] * 0.529, 2) + " Å"],
+        ["Energia de ligação Dₑ", virgula(-minimo[1], 2) + " eV"],
+        ["Valor real", S.real],
+        ["Pontos no CSV", tabela.length]
+      ];
+      el("dadosEnergia").innerHTML = linhas.map(([k, v]) => "<dt>" + k + "</dt><dd>" + v + "</dd>").join("");
+      el("textoEnergia").innerHTML = S.texto;
+    }
+
+    el("distancia").oninput = mostrarEnergia;
+    el("chipH2p").onclick = () => { sistema = "h2p"; el("chipH2p").classList.add("ativo"); el("chipH2").classList.remove("ativo"); mostrarEnergia(); };
+    el("chipH2").onclick  = () => { sistema = "h2";  el("chipH2").classList.add("ativo"); el("chipH2p").classList.remove("ativo"); mostrarEnergia(); };
+
+    // trocar de aba: mostra uma secao e esconde a outra
+    function trocarAba(energia) {
+      el("secaoNuvens").hidden = energia;
+      el("secaoEnergia").hidden = !energia;
+      el("abaNuvens").classList.toggle("ativo", !energia);
+      el("abaEnergia").classList.toggle("ativo", energia);
+      if (energia) mostrarEnergia();
+    }
+    el("abaNuvens").onclick = () => trocarAba(false);
+    el("abaEnergia").onclick = () => trocarAba(true);
+
+    // ---------- 7) O laco de animacao ----------
     function animar() {
       controles.update();
       renderizador.render(cena, camera);
@@ -224,7 +481,7 @@
       renderizador.setSize(window.innerWidth, window.innerHeight);
     };
 
-    carregar(el("escolha").value);
+    carregar("sp3", GRUPOS[1][1][4][2]);   // comeca no sp3 (grupo 1 = Carbono, item 4 = sp3)
     animar();
   </script>
 </body>
