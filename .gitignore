@@ -4,4 +4,6 @@
 
 *.svg
 *.csv
+tempCodeRunnerFile*
 *.json
+!docs/nuvens/*.json
